@@ -247,14 +247,14 @@ beforeAll(() => {
   staticPts50k = uploadStaticPoints(pts50000.lats, pts50000.lons);
 });
 
-describe.runIf(RUN_BENCH)('1. Geobuf parsing (WorldMap-all)', () => {
+describe.runIf(RUN_BENCH)('Geobuf parsing (WorldMap-all)', () => {
   bench('parseGeobuf (4,876 features)', () => {
     if (!worldGeobufBuffer) return;
     parseGeobuf(worldGeobufBuffer, 'land');
   });
 });
 
-describe.runIf(RUN_BENCH)('3. Hit-Test (WASM)', () => {
+describe.runIf(RUN_BENCH)('Hit-Test (WASM)', () => {
   bench('hitTestPoints (WASM) - 100 pts', () => {
     hitTestPoints(960, 540, pts100, viewportZoom4, 16);
   });
@@ -294,7 +294,7 @@ describe.runIf(RUN_BENCH)('3. Hit-Test (WASM)', () => {
   });
 });
 
-describe.runIf(RUN_BENCH)('4. Projection & Bezier Curves', () => {
+describe.runIf(RUN_BENCH)('Projection & Bezier Curves', () => {
   const normOut: Point2D = { x: 0, y: 0 };
 
   bench('latLonToNormInto x 1,000', () => {
@@ -326,7 +326,7 @@ describe.runIf(RUN_BENCH)('4. Projection & Bezier Curves', () => {
   });
 });
 
-describe.runIf(RUN_BENCH)('5. Trajectory, PointLayer & VectorLayer', () => {
+describe.runIf(RUN_BENCH)('Trajectory, PointLayer & VectorLayer', () => {
   const arcCount500 = 500;
   const ptCount6500 = arcCount500 * QUADRATIC_ARC_POINTS;
   const srcLats500 = new Float32Array(arcCount500).fill(25.033);
@@ -469,7 +469,7 @@ describe.runIf(RUN_BENCH)('5. Trajectory, PointLayer & VectorLayer', () => {
   });
 });
 
-describe.runIf(RUN_BENCH)('6. Legacy vs New, Geometry & Viewport', () => {
+describe.runIf(RUN_BENCH)('Legacy vs New, Geometry & Viewport', () => {
   const legacyPoints5000: PointItem[] = Array.from(
     { length: 5000 },
     (_, i) => ({
@@ -535,55 +535,48 @@ describe.runIf(RUN_BENCH)('6. Legacy vs New, Geometry & Viewport', () => {
   });
 });
 
-describe.runIf(RUN_BENCH)(
-  '7. Memory & Arena Footprint (f32 vs u16 / i16)',
-  () => {
-    it('verifies ~50% WASM arena reduction for u16 static rings', () => {
-      resetWasmArena();
-      for (const f of landFeatures) {
-        uploadStaticRings(f.packedXY, f.ringLengths, f.ringCount);
-      }
-      const f32Stats = getWasmMemoryStats();
+describe.runIf(RUN_BENCH)('Memory & Arena Footprint (f32 vs u16 / i16)', () => {
+  it('verifies ~50% WASM arena reduction for u16 static rings', () => {
+    resetWasmArena();
+    for (const f of landFeatures) {
+      uploadStaticRings(f.packedXY, f.ringLengths, f.ringCount);
+    }
+    const f32Stats = getWasmMemoryStats();
 
-      resetWasmArena();
-      for (const f of landFeatures) {
-        uploadStaticRings(
-          encodeRings16(f.packedXY),
-          f.ringLengths,
-          f.ringCount
-        );
-      }
-      const u16Stats = getWasmMemoryStats();
+    resetWasmArena();
+    for (const f of landFeatures) {
+      uploadStaticRings(encodeRings16(f.packedXY), f.ringLengths, f.ringCount);
+    }
+    const u16Stats = getWasmMemoryStats();
 
-      console.log(
-        `[MEM] Static Arena: f32=${(f32Stats.arenaUsedBytes / 1024).toFixed(1)} KiB | u16=${(u16Stats.arenaUsedBytes / 1024).toFixed(1)} KiB | ratio=${(u16Stats.arenaUsedBytes / Math.max(1, f32Stats.arenaUsedBytes)).toFixed(2)}`
-      );
-      expect(u16Stats.arenaUsedBytes).toBeLessThan(f32Stats.arenaUsedBytes);
-    });
+    console.log(
+      `[MEM] Static Arena: f32=${(f32Stats.arenaUsedBytes / 1024).toFixed(1)} KiB | u16=${(u16Stats.arenaUsedBytes / 1024).toFixed(1)} KiB | ratio=${(u16Stats.arenaUsedBytes / Math.max(1, f32Stats.arenaUsedBytes)).toFixed(2)}`
+    );
+    expect(u16Stats.arenaUsedBytes).toBeLessThan(f32Stats.arenaUsedBytes);
+  });
 
-    it('verifies 50% JS TypedArray reduction for 16-bit points', () => {
-      const items50k: PointItem[] = Array.from({ length: 50000 }, (_, i) => ({
-        lat: ((i * 37) % 140) - 70,
-        lon: ((i * 73) % 360) - 180,
-        radius: 4,
-        color: '#0ebf9c',
-      }));
-      const f32Buf = packPoints(items50k, 32);
-      const i16Buf = packPoints(items50k, 16);
-      const f32Bytes = f32Buf.lats.byteLength + f32Buf.lons.byteLength;
-      const i16Bytes = i16Buf.lats.byteLength + i16Buf.lons.byteLength;
+  it('verifies 50% JS TypedArray reduction for 16-bit points', () => {
+    const items50k: PointItem[] = Array.from({ length: 50000 }, (_, i) => ({
+      lat: ((i * 37) % 140) - 70,
+      lon: ((i * 73) % 360) - 180,
+      radius: 4,
+      color: '#0ebf9c',
+    }));
+    const f32Buf = packPoints(items50k, 32);
+    const i16Buf = packPoints(items50k, 16);
+    const f32Bytes = f32Buf.lats.byteLength + f32Buf.lons.byteLength;
+    const i16Bytes = i16Buf.lats.byteLength + i16Buf.lons.byteLength;
 
-      const mem = process.memoryUsage();
-      console.log(
-        `[MEM] 50k Points: f32=${(f32Bytes / 1024).toFixed(1)} KiB | i16=${(i16Bytes / 1024).toFixed(1)} KiB | heapUsed=${(mem.heapUsed / 1048576).toFixed(1)} MiB`
-      );
-      expect(i16Bytes).toBe(f32Bytes / 2);
-    });
-  }
-);
+    const mem = process.memoryUsage();
+    console.log(
+      `[MEM] 50k Points: f32=${(f32Bytes / 1024).toFixed(1)} KiB | i16=${(i16Bytes / 1024).toFixed(1)} KiB | heapUsed=${(mem.heapUsed / 1048576).toFixed(1)} MiB`
+    );
+    expect(i16Bytes).toBe(f32Bytes / 2);
+  });
+});
 
 describe.skipIf(!RUN_BENCH)(
-  '8. Trajectory Bounds Culling (100 vs 1,000 Arcs)',
+  'Trajectory Bounds Culling (100 vs 1,000 Arcs)',
   () => {
     const zoomedView = new Viewport({
       center: [30, 125],
@@ -680,7 +673,7 @@ describe.skipIf(!RUN_BENCH)(
 );
 
 describe.skipIf(!RUN_BENCH)(
-  '9. WASM Heatmap (f32 vs i16 vs Canvas 2D) & Memory Footprint',
+  'WASM Heatmap (f32 vs i16 vs Canvas 2D) & Memory Footprint',
   () => {
     const heatView = new Viewport({
       center: [25, 121],
@@ -793,38 +786,35 @@ describe.runIf(RUN_BENCH)('10. Batch Canvas Trajectories (WASM)', () => {
   });
 });
 
-describe.runIf(RUN_BENCH)(
-  '11. WASM Cold-Start & Steady-State Zero-Leak',
-  () => {
-    bench(
-      'initWasm() cold start (dispose -> re-init)',
-      () => {
-        disposeWasm();
-        expect(initWasm()).toBe(true);
-      },
-      150
-    );
+describe.runIf(RUN_BENCH)('WASM Cold-Start & Steady-State Zero-Leak', () => {
+  bench(
+    'initWasm() cold start (dispose -> re-init)',
+    () => {
+      disposeWasm();
+      expect(initWasm()).toBe(true);
+    },
+    150
+  );
 
-    it('verifies steady-state zero WASM memory growth over 100 render frames', () => {
-      initWasm();
-      const pts5k: PointItem[] = Array.from({ length: 5000 }, (_, i) => ({
-        lat: ((i * 19) % 120) - 60,
-        lon: ((i * 41) % 320) - 160,
-        radius: 4,
-        color: '#0ebf9c',
-      }));
-      const pBuf = packPoints(pts5k, 16);
+  it('verifies steady-state zero WASM memory growth over 100 render frames', () => {
+    initWasm();
+    const pts5k: PointItem[] = Array.from({ length: 5000 }, (_, i) => ({
+      lat: ((i * 19) % 120) - 60,
+      lon: ((i * 41) % 320) - 160,
+      radius: 4,
+      color: '#0ebf9c',
+    }));
+    const pBuf = packPoints(pts5k, 16);
+    drawBatchPoints(noopCtx, viewportZoom4, pts5k, pBuf);
+    const before = getWasmMemoryStats();
+    for (let f = 0; f < 100; f++) {
       drawBatchPoints(noopCtx, viewportZoom4, pts5k, pBuf);
-      const before = getWasmMemoryStats();
-      for (let f = 0; f < 100; f++) {
-        drawBatchPoints(noopCtx, viewportZoom4, pts5k, pBuf);
-      }
-      const after = getWasmMemoryStats();
-      expect(after.byteLength).toBe(before.byteLength);
-      expect(after.arenaUsedBytes).toBe(before.arenaUsedBytes);
-    });
-  }
-);
+    }
+    const after = getWasmMemoryStats();
+    expect(after.byteLength).toBe(before.byteLength);
+    expect(after.arenaUsedBytes).toBe(before.arenaUsedBytes);
+  });
+});
 
 afterAll(() => {
   if (RUN_BENCH && process.env.BENCH_JSON === '1') {

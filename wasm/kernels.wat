@@ -59,11 +59,12 @@
   (param $centerNormX f32) (param $centerNormY f32) (param $worldSize f32) (param $halfW f32) (param $halfH f32)
   (param $is16 i32)
   (result i32)
-  (local $i i32) (local $bestIdx i32) (local $off i32)
+  (local $i i32) (local $bestIdx i32) (local $off i32) (local $stride i32)
   (local $lonScale f32) (local $lonBias f32) (local $yScale f32) (local $yBias f32)
   (local $dxSq f32) (local $dy f32)
   (if (i32.or (i32.le_s (local.get $count) (i32.const 0)) (f32.lt (local.get $radiusSq) (f32.const 0)))
    (then (return (i32.const -1))))
+  (local.set $stride (select (i32.const 2) (i32.const 4) (local.get $is16)))
   (local.set $lonScale (call $lonScale (local.get $worldSize) (local.get $is16)))
   (local.set $lonBias (f32.sub (call $projBias (local.get $centerNormX) (local.get $worldSize) (local.get $halfW)) (local.get $clickX)))
   (local.set $yScale (f32.mul (local.get $worldSize) (f32.const -0.15915493667125702)))
@@ -72,7 +73,6 @@
   (loop $loop
    (if (i32.lt_s (local.get $i) (local.get $count))
     (then
-     (local.set $off (i32.shl (local.get $i) (select (i32.const 1) (i32.const 2) (local.get $is16))))
      (if
       (f32.le
        (local.tee $dxSq
@@ -101,6 +101,7 @@
         (then
          (local.set $bestIdx (local.get $i))
          (local.set $radiusSq (local.get $dxSq))))))
+     (local.set $off (i32.add (local.get $off) (local.get $stride)))
      (local.set $i (i32.add (local.get $i) (i32.const 1)))
      (br $loop))))
   (local.get $bestIdx)
@@ -176,11 +177,12 @@
   (param $minX f32) (param $minY f32) (param $maxX f32) (param $maxY f32)
   (param $is16 i32)
   (result i32)
-  (local $visible i32) (local $i i32) (local $off i32)
+  (local $visible i32) (local $i i32) (local $off i32) (local $stride i32)
   (local $lonScale f32) (local $lonBias f32) (local $yScale f32) (local $yBias f32)
   (local $sx f32) (local $sy f32)
   (if (i32.le_s (local.get $count) (i32.const 0))
    (then (return (i32.const 0))))
+  (local.set $stride (select (i32.const 2) (i32.const 4) (local.get $is16)))
   (local.set $lonScale (call $lonScale (local.get $worldSize) (local.get $is16)))
   (local.set $lonBias (call $projBias (local.get $centerNormX) (local.get $worldSize) (local.get $halfW)))
   (local.set $yScale (f32.mul (local.get $worldSize) (f32.const -0.15915493667125702)))
@@ -188,7 +190,6 @@
   (loop $loop
    (if (i32.lt_s (local.get $i) (local.get $count))
     (then
-     (local.set $off (i32.shl (local.get $i) (select (i32.const 1) (i32.const 2) (local.get $is16))))
      (if
       (i32.and
        (f32.ge
@@ -217,6 +218,7 @@
          (i32.store (local.get $outIdxPtr) (local.get $i))
          (local.set $outIdxPtr (i32.add (local.get $outIdxPtr) (i32.const 4)))
          (local.set $visible (i32.add (local.get $visible) (i32.const 1)))))))
+     (local.set $off (i32.add (local.get $off) (local.get $stride)))
      (local.set $i (i32.add (local.get $i) (i32.const 1)))
      (br $loop))))
   (local.get $visible)
@@ -298,10 +300,10 @@
        (f64.mul
         (local.tee $accLat (f64.add (local.get $accLat) (f64.load offset=8 (local.get $inCur))))
         (local.get $invScale))))
-     (if (f32.lt (local.get $lon) (local.get $minLon)) (then (local.set $minLon (local.get $lon))))
-     (if (f32.lt (local.get $rawLat) (local.get $minLat)) (then (local.set $minLat (local.get $rawLat))))
-     (if (f32.gt (local.get $lon) (local.get $maxLon)) (then (local.set $maxLon (local.get $lon))))
-     (if (f32.gt (local.get $rawLat) (local.get $maxLat)) (then (local.set $maxLat (local.get $rawLat))))
+     (local.set $minLon (f32.min (local.get $minLon) (local.get $lon)))
+     (local.set $minLat (f32.min (local.get $minLat) (local.get $rawLat)))
+     (local.set $maxLon (f32.max (local.get $maxLon) (local.get $lon)))
+     (local.set $maxLat (f32.max (local.get $maxLat) (local.get $rawLat)))
      (f32.store
       (local.get $outCur)
       (f32.mul (f32.add (local.get $lon) (f32.const 180)) (f32.const 0.002777777777777778)))
@@ -436,19 +438,13 @@
     (f32.store (local.get $addr) (f32.add (f32.load (local.get $addr)) (local.get $v)))))
  )
 
- (func $zeroF32 (param $buf i32) (param $n i32)
-  (local $i i32)
-  (loop $z
-   (if (i32.lt_s (local.get $i) (local.get $n))
-    (then
-     (f32.store (i32.add (local.get $buf) (i32.shl (local.get $i) (i32.const 2))) (f32.const 0))
-     (local.set $i (i32.add (local.get $i) (i32.const 1)))
-     (br $z))))
- )
-
  (func $blur1D (param $src i32) (param $dst i32) (param $w i32) (param $h i32) (param $rInt i32) (param $kLut i32) (param $isVert i32)
-  (local $x i32) (local $y i32) (local $i i32) (local $dx i32) (local $dy i32) (local $val f32) (local $t f32)
-  (call $zeroF32 (local.get $dst) (i32.mul (local.get $w) (local.get $h)))
+  (local $x i32) (local $y i32) (local $i i32) (local $pos i32) (local $limit i32)
+  (local $stepBytes i32) (local $negAddr i32) (local $posAddr i32) (local $kPtr i32)
+  (local $val f32) (local $t f32)
+  (memory.fill (local.get $dst) (i32.const 0) (i32.shl (i32.mul (local.get $w) (local.get $h)) (i32.const 2)))
+  (local.set $stepBytes (select (i32.shl (local.get $w) (i32.const 2)) (i32.const 4) (local.get $isVert)))
+  (local.set $limit (select (local.get $h) (local.get $w) (local.get $isVert)))
   (loop $ly
    (if (i32.lt_s (local.get $y) (local.get $h))
     (then
@@ -456,21 +452,30 @@
      (loop $lx
       (if (i32.lt_s (local.get $x) (local.get $w))
        (then
-        (local.set $val (f32.load (i32.add (local.get $src) (i32.shl (i32.add (i32.mul (local.get $y) (local.get $w)) (local.get $x)) (i32.const 2)))))
+        (local.set $val (f32.load (local.get $src)))
         (if (f32.gt (local.get $val) (f32.const 0))
          (then
-          (call $addCell (local.get $dst) (local.get $w) (local.get $h) (local.get $x) (local.get $y) (local.get $val))
+          (f32.store (local.get $dst) (f32.add (f32.load (local.get $dst)) (local.get $val)))
+          (local.set $pos (select (local.get $y) (local.get $x) (local.get $isVert)))
+          (local.set $negAddr (local.get $dst))
+          (local.set $posAddr (local.get $dst))
+          (local.set $kPtr (i32.add (local.get $kLut) (i32.const 4)))
           (local.set $i (i32.const 1))
           (loop $ld
            (if (i32.le_s (local.get $i) (local.get $rInt))
             (then
-             (local.set $t (f32.mul (local.get $val) (f32.load (i32.add (local.get $kLut) (i32.shl (local.get $i) (i32.const 2))))))
-             (local.set $dx (select (i32.const 0) (local.get $i) (local.get $isVert)))
-             (local.set $dy (select (local.get $i) (i32.const 0) (local.get $isVert)))
-             (call $addCell (local.get $dst) (local.get $w) (local.get $h) (i32.sub (local.get $x) (local.get $dx)) (i32.sub (local.get $y) (local.get $dy)) (local.get $t))
-             (call $addCell (local.get $dst) (local.get $w) (local.get $h) (i32.add (local.get $x) (local.get $dx)) (i32.add (local.get $y) (local.get $dy)) (local.get $t))
+             (local.set $t (f32.mul (local.get $val) (f32.load (local.get $kPtr))))
+             (local.set $negAddr (i32.sub (local.get $negAddr) (local.get $stepBytes)))
+             (local.set $posAddr (i32.add (local.get $posAddr) (local.get $stepBytes)))
+             (if (i32.le_s (local.get $i) (local.get $pos))
+              (then (f32.store (local.get $negAddr) (f32.add (f32.load (local.get $negAddr)) (local.get $t)))))
+             (if (i32.lt_s (i32.add (local.get $pos) (local.get $i)) (local.get $limit))
+              (then (f32.store (local.get $posAddr) (f32.add (f32.load (local.get $posAddr)) (local.get $t)))))
+             (local.set $kPtr (i32.add (local.get $kPtr) (i32.const 4)))
              (local.set $i (i32.add (local.get $i) (i32.const 1)))
              (br $ld))))))
+        (local.set $src (i32.add (local.get $src) (i32.const 4)))
+        (local.set $dst (i32.add (local.get $dst) (i32.const 4)))
         (local.set $x (i32.add (local.get $x) (i32.const 1)))
         (br $lx))))
      (local.set $y (i32.add (local.get $y) (i32.const 1)))
@@ -485,12 +490,13 @@
   (param $intensityMode i32) (param $kernelLutOff i32)
   (param $densityOff i32) (param $lutOff i32) (param $outRgbaOff i32)
   (result i32)
-  (local $cells i32) (local $i i32) (local $p i32) (local $rInt i32) (local $isSep i32)
+  (local $cells i32) (local $i i32) (local $p i32) (local $rInt i32) (local $isSep i32) (local $isSqrt i32)
   (local $sx f32) (local $sy f32) (local $w f32)
   (local $gx f32) (local $gy f32) (local $invRSq f32)
   (local $x0 i32) (local $y0 i32) (local $x1 i32) (local $y1 i32)
-  (local $x i32) (local $y i32) (local $dx f32) (local $dy f32)
-  (local $dSq f32) (local $t f32) (local $maxD f32) (local $addr i32)
+  (local $x i32) (local $y i32) (local $dx f32) (local $dy f32) (local $dySq f32)
+  (local $dSq f32) (local $t f32) (local $maxD f32) (local $addr i32) (local $rowBase i32)
+  (local $endPtr i32) (local $oPtr i32) (local $zeroRgba i32)
   (if
    (i32.or
     (i32.or (i32.lt_s (local.get $ptCount) (i32.const 0)) (i32.le_s (local.get $gridW) (i32.const 0)))
@@ -510,8 +516,9 @@
   (if (i32.lt_s (local.get $rInt) (i32.const 1)) (then (local.set $rInt (i32.const 1))))
   (local.set $cells (i32.mul (local.get $gridW) (local.get $gridH)))
   (local.set $isSep (i32.and (local.get $intensityMode) (i32.const 2)))
+  (local.set $isSqrt (i32.and (local.get $intensityMode) (i32.const 1)))
   (local.set $invRSq (f32.div (f32.const 1) (f32.mul (local.get $radiusGrid) (local.get $radiusGrid))))
-  (call $zeroF32 (local.get $densityOff) (local.get $cells))
+  (memory.fill (local.get $densityOff) (i32.const 0) (i32.shl (local.get $cells) (i32.const 2)))
   (loop $pt_loop
    (if (i32.lt_s (local.get $p) (local.get $ptCount))
     (then
@@ -557,6 +564,8 @@
           (if (i32.le_s (local.get $y) (local.get $y1))
            (then
             (local.set $dy (f32.sub (f32.add (f32.convert_i32_s (local.get $y)) (f32.const 0.5)) (local.get $gy)))
+            (local.set $dySq (f32.mul (local.get $dy) (local.get $dy)))
+            (local.set $rowBase (i32.add (local.get $densityOff) (i32.shl (i32.mul (local.get $y) (local.get $gridW)) (i32.const 2))))
             (local.set $x (local.get $x0))
             (loop $x_loop
              (if (i32.le_s (local.get $x) (local.get $x1))
@@ -564,7 +573,7 @@
                (local.set $dx (f32.sub (f32.add (f32.convert_i32_s (local.get $x)) (f32.const 0.5)) (local.get $gx)))
                (local.set $dSq
                 (f32.mul
-                 (f32.add (f32.mul (local.get $dx) (local.get $dx)) (f32.mul (local.get $dy) (local.get $dy)))
+                 (f32.add (f32.mul (local.get $dx) (local.get $dx)) (local.get $dySq))
                  (local.get $invRSq)))
                (if (f32.lt (local.get $dSq) (f32.const 1))
                 (then
@@ -572,9 +581,7 @@
                   (f32.load
                    (i32.add (local.get $kernelLutOff)
                     (i32.shl (i32.trunc_sat_f32_s (f32.mul (local.get $dSq) (f32.const 127))) (i32.const 2)))))
-                 (local.set $addr
-                  (i32.add (local.get $densityOff)
-                   (i32.shl (i32.add (i32.mul (local.get $y) (local.get $gridW)) (local.get $x)) (i32.const 2))))
+                 (local.set $addr (i32.add (local.get $rowBase) (i32.shl (local.get $x) (i32.const 2))))
                  (f32.store (local.get $addr)
                   (f32.add (f32.load (local.get $addr)) (f32.mul (local.get $t) (local.get $w))))))
                (local.set $x (i32.add (local.get $x) (i32.const 1)))
@@ -587,32 +594,37 @@
    (then
     (call $blur1D (local.get $densityOff) (local.get $outRgbaOff) (local.get $gridW) (local.get $gridH) (local.get $rInt) (local.get $kernelLutOff) (i32.const 0))
     (call $blur1D (local.get $outRgbaOff) (local.get $densityOff) (local.get $gridW) (local.get $gridH) (local.get $rInt) (local.get $kernelLutOff) (i32.const 1))))
+  (local.set $endPtr (i32.add (local.get $densityOff) (i32.shl (local.get $cells) (i32.const 2))))
   (if (f32.eq (local.get $invMaxIntensity) (f32.const 0))
    (then
     (local.set $maxD (f32.const 3))
-    (local.set $i (i32.const 0))
+    (local.set $addr (local.get $densityOff))
     (loop $max_loop
-     (if (i32.lt_s (local.get $i) (local.get $cells))
+     (if (i32.lt_u (local.get $addr) (local.get $endPtr))
       (then
-       (local.set $t (f32.load (i32.add (local.get $densityOff) (i32.shl (local.get $i) (i32.const 2)))))
-       (if (f32.gt (local.get $t) (local.get $maxD)) (then (local.set $maxD (local.get $t))))
-       (local.set $i (i32.add (local.get $i) (i32.const 1)))
+       (local.set $maxD (f32.max (local.get $maxD) (f32.load (local.get $addr))))
+       (local.set $addr (i32.add (local.get $addr) (i32.const 4)))
        (br $max_loop))))
     (local.set $invMaxIntensity (f32.div (f32.const 1) (local.get $maxD)))))
-  (local.set $i (i32.const 0))
+  (local.set $zeroRgba (i32.load (local.get $lutOff)))
+  (local.set $addr (local.get $densityOff))
+  (local.set $oPtr (local.get $outRgbaOff))
   (loop $color_loop
-   (if (i32.lt_s (local.get $i) (local.get $cells))
+   (if (i32.lt_u (local.get $addr) (local.get $endPtr))
     (then
-     (local.set $t
-      (f32.min (f32.const 1)
-       (f32.max (f32.const 0)
-        (f32.mul (f32.load (i32.add (local.get $densityOff) (i32.shl (local.get $i) (i32.const 2)))) (local.get $invMaxIntensity)))))
-     (if (i32.and (local.get $intensityMode) (i32.const 1))
-      (then (local.set $t (f32.sqrt (local.get $t)))))
-     (i32.store
-      (i32.add (local.get $outRgbaOff) (i32.shl (local.get $i) (i32.const 2)))
-      (i32.load (i32.add (local.get $lutOff) (i32.shl (i32.trunc_sat_f32_s (f32.add (f32.mul (local.get $t) (f32.const 255)) (f32.const 0.5))) (i32.const 2)))))
-     (local.set $i (i32.add (local.get $i) (i32.const 1)))
+     (local.set $t (f32.load (local.get $addr)))
+     (if (f32.gt (local.get $t) (f32.const 0))
+      (then
+       (local.set $t (f32.min (f32.const 1) (f32.mul (local.get $t) (local.get $invMaxIntensity))))
+       (if (local.get $isSqrt)
+        (then (local.set $t (f32.sqrt (local.get $t)))))
+       (i32.store
+        (local.get $oPtr)
+        (i32.load (i32.add (local.get $lutOff) (i32.shl (i32.trunc_sat_f32_s (f32.add (f32.mul (local.get $t) (f32.const 255)) (f32.const 0.5))) (i32.const 2))))))
+      (else
+       (i32.store (local.get $oPtr) (local.get $zeroRgba))))
+     (local.set $addr (i32.add (local.get $addr) (i32.const 4)))
+     (local.set $oPtr (i32.add (local.get $oPtr) (i32.const 4)))
      (br $color_loop))))
   (local.get $cells)
  )
@@ -625,10 +637,11 @@
   (param $minX f32) (param $minY f32) (param $maxX f32) (param $maxY f32)
   (param $is16 i32)
   (result i32)
-  (local $visible i32) (local $i i32) (local $off i32)
+  (local $visible i32) (local $i i32) (local $off i32) (local $stride i32)
   (local $lonScale f32) (local $lonBias f32) (local $yScale f32) (local $yBias f32)
   (local $sx f32) (local $sy f32) (local $dx f32) (local $dy f32)
   (if (i32.le_s (local.get $count) (i32.const 0)) (then (return (i32.const 0))))
+  (local.set $stride (select (i32.const 2) (i32.const 4) (local.get $is16)))
   (local.set $lonScale (call $lonScale (local.get $worldSize) (local.get $is16)))
   (local.set $lonBias (call $projBias (local.get $centerNormX) (local.get $worldSize) (local.get $halfW)))
   (local.set $yScale (f32.mul (local.get $worldSize) (f32.const -0.15915493667125702)))
@@ -636,7 +649,6 @@
   (loop $seg_loop
    (if (i32.lt_s (local.get $i) (local.get $count))
     (then
-     (local.set $off (i32.shl (local.get $i) (select (i32.const 1) (i32.const 2) (local.get $is16))))
      (local.set $sx (f32.add (f32.mul (call $readVal (i32.add (local.get $srcLonsOff) (local.get $off)) (local.get $is16)) (local.get $lonScale)) (local.get $lonBias)))
      (local.set $dx (f32.add (f32.mul (call $readVal (i32.add (local.get $dstLonsOff) (local.get $off)) (local.get $is16)) (local.get $lonScale)) (local.get $lonBias)))
      (if
@@ -657,6 +669,7 @@
          (f32.store offset=12 (local.get $outSegsPtr) (local.get $dy))
          (local.set $outSegsPtr (i32.add (local.get $outSegsPtr) (i32.const 16)))
          (local.set $visible (i32.add (local.get $visible) (i32.const 1)))))))
+     (local.set $off (i32.add (local.get $off) (local.get $stride)))
      (local.set $i (i32.add (local.get $i) (i32.const 1)))
      (br $seg_loop))))
   (local.get $visible)

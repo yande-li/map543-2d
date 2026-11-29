@@ -224,6 +224,27 @@ interface SymbolDrawState {
   alpha: number;
   stroke: string;
   lw: number;
+  stampColor: string;
+  stampAlpha: number;
+  stampRadius: number;
+  stampStroke: string | undefined;
+  stampLw: number;
+  lastStamp: { canvas: HTMLCanvasElement; half: number } | null;
+}
+
+function createSymbolDrawState(): SymbolDrawState {
+  return {
+    fill: '',
+    alpha: -1,
+    stroke: '',
+    lw: -1,
+    stampColor: '',
+    stampAlpha: -1,
+    stampRadius: -1,
+    stampStroke: undefined,
+    stampLw: -1,
+    lastStamp: null,
+  };
 }
 
 function drawSymbol(
@@ -243,7 +264,23 @@ function drawSymbol(
   const lw = stroke ? (p.strokeWidth ?? defLw) : 0;
 
   if (useStamps) {
-    const stamp = getSymbolStamp(p.color, alpha, r, stroke, lw);
+    let stamp = st.lastStamp;
+    if (
+      stamp === null ||
+      p.color !== st.stampColor ||
+      alpha !== st.stampAlpha ||
+      r !== st.stampRadius ||
+      stroke !== st.stampStroke ||
+      lw !== st.stampLw
+    ) {
+      stamp = getSymbolStamp(p.color, alpha, r, stroke, lw);
+      st.stampColor = p.color;
+      st.stampAlpha = alpha;
+      st.stampRadius = r;
+      st.stampStroke = stroke;
+      st.stampLw = lw;
+      st.lastStamp = stamp;
+    }
     if (stamp) {
       if (st.alpha !== 1) {
         ctx.globalAlpha = 1;
@@ -295,7 +332,7 @@ function drawMercatorSymbols(
     visible >= STAMP_THRESHOLD &&
     typeof document !== 'undefined' &&
     typeof ctx.drawImage === 'function';
-  const st: SymbolDrawState = { fill: '', alpha: -1, stroke: '', lw: -1 };
+  const st = createSymbolDrawState();
 
   for (let k = 0; k < visible; k++) {
     const packedIdx = i32[outIdxIntBase + k];
@@ -334,7 +371,7 @@ function drawNonMercatorPoints(
 
   ctx.save();
   for (const slice of slices) {
-    const st: SymbolDrawState = { fill: '', alpha: -1, stroke: '', lw: -1 };
+    const st = createSymbolDrawState();
     for (let i = 0; i < spatial.count; i++) {
       const p = points[origIndices ? origIndices[i] : i];
       if (!p) continue;

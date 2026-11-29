@@ -48,15 +48,30 @@ class GeobufScratch {
   propPairsLen = 0;
   values: (string | null)[] = [];
   ringPtCounts: number[] = [];
+  geomSpanStarts: number[] = [];
+  geomSpanEnds: number[] = [];
+  tempOut: PreparedFeature[] = [];
+  subReader: PbReader = { bytes: new Uint8Array(0), pos: 0, end: 0 };
+  rawGeom: RawGeobufGeometry = {
+    type: GeomType.Point,
+    lengths: this.lengths,
+    lengthsLen: 0,
+    coords: this.coords,
+    coordsLen: 0,
+    subGeoms: [],
+  };
 
   resetFeature(): void {
     this.propPairsLen = 0;
     this.values.length = 0;
+    this.geomSpanStarts.length = 0;
+    this.geomSpanEnds.length = 0;
   }
 
   resetGeom(): void {
     this.coordsLen = 0;
     this.lengthsLen = 0;
+    this.rawGeom.subGeoms.length = 0;
   }
 
   pushCoord(v: number): void {
@@ -260,7 +275,7 @@ function parseGeometryScratch(
 ): RawGeobufGeometry {
   sc.resetGeom();
   let type: number = GeomType.Point;
-  const subGeoms: RawGeobufGeometry[] = [];
+  const subGeoms = sc.rawGeom.subGeoms;
   while (r.pos < r.end) {
     const tag = readVarintNum(r);
     const field = tag >>> 3;
@@ -283,14 +298,13 @@ function parseGeometryScratch(
       skipField(r, wire);
     }
   }
-  return {
-    type,
-    lengths: sc.lengths,
-    lengthsLen: sc.lengthsLen,
-    coords: sc.coords,
-    coordsLen: sc.coordsLen,
-    subGeoms,
-  };
+  const raw = sc.rawGeom;
+  raw.type = type;
+  raw.lengths = sc.lengths;
+  raw.lengthsLen = sc.lengthsLen;
+  raw.coords = sc.coords;
+  raw.coordsLen = sc.coordsLen;
+  return raw;
 }
 
 function resolveLayerName(
@@ -354,14 +368,17 @@ function appendFeature(
   allowedLayers?: ReadonlySet<string>
 ): void {
   sc.resetFeature();
-  const geomSpans: PbReader[] = [];
 
   while (r.pos < r.end) {
     const tag = readVarintNum(r);
     const field = tag >>> 3;
     const wire = tag & 7;
     if (field === 1 && wire === 2) {
-      geomSpans.push(readSubReader(r));
+      const len = readVarintNum(r);
+      assertRange(r, len);
+      sc.geomSpanStarts.push(r.pos);
+      sc.geomSpanEnds.push(r.pos + len);
+      r.pos += len;
     } else if (field === 13 && wire === 2) {
       sc.values.push(readValueString(r));
     } else if (field === 14 && wire === 2) {
@@ -384,13 +401,16 @@ function appendFeature(
     return;
   }
 
-  for (let g = 0; g < geomSpans.length; g++) {
-    const geom = parseGeometryScratch(geomSpans[g], sc);
-    const tempOut: PreparedFeature[] = [];
-    prepareGeometry(geom, dimensions, invScale, tempOut, sc);
+  for (let g = 0; g < sc.geomSpanStarts.length; g++) {
+    sc.subReader.bytes = r.bytes;
+    sc.subReader.pos = sc.geomSpanStarts[g];
+    sc.subReader.end = sc.geomSpanEnds[g];
+    const geom = parseGeometryScratch(sc.subReader, sc);
+    sc.tempOut.length = 0;
+    prepareGeometry(geom, dimensions, invScale, sc.tempOut, sc);
     pushPreparedFeatures(
       layerName,
-      tempOut,
+      sc.tempOut,
       fillMap,
       strokeMap,
       antimeridianLayers

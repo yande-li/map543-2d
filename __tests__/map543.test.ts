@@ -533,7 +533,7 @@ describe('WebAssembly batch kernels', () => {
     expect(initWasm()).toBe(true);
     resetWasmArena();
 
-    // 1. 16-bit quantized rings via unified uploadStaticRings
+    // 16-bit quantized rings via unified uploadStaticRings
     const packedF32 = new Float32Array([
       0.2, 0.3, 0.25, 0.3, 0.25, 0.35, 0.2, 0.35, 0.2, 0.3,
     ]);
@@ -545,7 +545,7 @@ describe('WebAssembly batch kernels', () => {
     expect(handle).not.toBeNull();
     expect(handle?.precision).toBe(16);
 
-    // 2. 16-bit points via unified encodePoints16 and hitTestPoints
+    // 16-bit points via unified encodePoints16 and hitTestPoints
     const cam = new Viewport({
       center: [25.033, 121.5654],
       zoom: 4,
@@ -1047,7 +1047,7 @@ describe('DOM interactions (drag, click, pinch, gamepad) and React layers', () =
       onClick,
     });
 
-    // 1. Click within 5px slop triggers onClick with { latLon, x, y }
+    // Click within 5px slop triggers onClick with { latLon, x, y }
     el.dispatchEvent(
       new MouseEvent('pointerdown', {
         clientX: 400,
@@ -1073,7 +1073,7 @@ describe('DOM interactions (drag, click, pinch, gamepad) and React layers', () =
       })
     );
 
-    // 2. Drag > 5px pans viewport and does NOT trigger onClick
+    // Drag > 5px pans viewport and does NOT trigger onClick
     onClick.mockClear();
     const dragDown = new MouseEvent('pointerdown', {
       clientX: 400,
@@ -1102,7 +1102,7 @@ describe('DOM interactions (drag, click, pinch, gamepad) and React layers', () =
     expect(onClick).not.toHaveBeenCalled();
     expect(cam.getState().center[1]).toBeLessThan(0);
 
-    // 3. Two-finger pinch zoom
+    // Two-finger pinch zoom
     const zBeforePinch = cam.getState().zoom;
     const p1Down = new MouseEvent('pointerdown', {
       clientX: 350,
@@ -1130,7 +1130,7 @@ describe('DOM interactions (drag, click, pinch, gamepad) and React layers', () =
     el.dispatchEvent(p2Move);
     expect(cam.getState().zoom).toBeGreaterThan(zBeforePinch);
 
-    // 4. Keydown inside <input> is ignored
+    // Keydown inside <input> is ignored
     const input = document.createElement('input');
     el.appendChild(input);
     const lonBeforeInput = cam.getState().center[1];
@@ -1140,7 +1140,7 @@ describe('DOM interactions (drag, click, pinch, gamepad) and React layers', () =
     expect(cam.getState().center[1]).toBe(lonBeforeInput);
     dispose();
 
-    // 5. Connected Gamepad polling
+    // Connected Gamepad polling
     const origGetGamepads = navigator.getGamepads;
     let rafCallback: FrameRequestCallback | null = null;
     const rafSpy = vi

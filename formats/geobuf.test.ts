@@ -202,7 +202,7 @@ describe('parseGeobuf', () => {
   it('decodes LineString and GeometryCollection, filters allowedLayers, and splits antimeridian polygons', () => {
     const scale = 1e6;
 
-    // 1. LineString (type = 2) inside a GeometryCollection (type = 6)
+    // LineString (type = 2) inside a GeometryCollection (type = 6)
     const lineCoords: number[] = [];
     pushZigZag(lineCoords, Math.round(10 * scale));
     pushZigZag(lineCoords, Math.round(20 * scale));
@@ -229,7 +229,7 @@ describe('parseGeobuf', () => {
     // 2 points = 4 floats (not closed)
     expect(roadFeat.packedXY.length).toBe(4);
 
-    // 2. allowedLayers filter
+    // allowedLayers filter
     const urbanBuf = buildTestGeobufPolygon({ layerName: 'urban' });
     const filteredOut = parseGeobuf(urbanBuf, 'land', new Set(['water']));
     expect(filteredOut.fillLayers).toHaveLength(0);
@@ -237,7 +237,7 @@ describe('parseGeobuf', () => {
     const filteredIn = parseGeobuf(urbanBuf, 'land', new Set(['urban']));
     expect(filteredIn.fillLayers).toHaveLength(1);
 
-    // 3. Antimeridian seam polygon on 'land' layer
+    // Antimeridian seam polygon on 'land' layer
     const seamPts: [number, number][] = [
       [175, 10],
       [-175, 10],
