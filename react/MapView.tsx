@@ -21,7 +21,7 @@ import {
 } from '../core/controls';
 import { type MapPointerEvent } from '../core/interactions';
 import { Projection, LatLon, ProjectionType } from '../core/projection';
-import { attachGamepad } from '../core/gamepad';
+import { attachGamepad, type GamepadOptions } from '../core/gamepad';
 import { attachInteractions } from '../core/interactions';
 import { MapContextValue, MapProvider, MapClickListener } from './MapContext';
 import { MapControl } from './MapControl';
@@ -53,10 +53,10 @@ export interface MapViewProps {
   maxZoom?: number;
   maxBounds?: [LatLon, LatLon];
   interactive?: boolean;
-  /** Enable keyboard pan/zoom when map container is focused (default: false). */
+  /** Enable keyboard pan/zoom when map container is focused (default: true). */
   keyboard?: boolean;
   /** Enable Gamepad API pan/zoom controls when a controller is connected (default: false). */
-  gamepad?: boolean;
+  gamepad?: boolean | GamepadOptions;
   /** Target frame rate in FPS for flyTo animations (default: unthrottled). */
   flyFps?: number;
   /** Accessible label for the interactive map region (default: 'Interactive map'). */
@@ -414,7 +414,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(
 
     useEffect(() => {
       if (!gamepad || !interactive) return;
-      return attachGamepad(viewport);
+      return attachGamepad(
+        viewport,
+        typeof gamepad === 'object' ? gamepad : undefined
+      );
     }, [viewport, gamepad, interactive]);
 
     const subscribeClick = useCallback((listener: MapClickListener) => {

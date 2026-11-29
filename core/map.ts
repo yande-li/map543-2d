@@ -19,6 +19,7 @@ import {
   createGlowDotSprite,
   drawBatchTrajectories,
   packTrajectories,
+  type TrajectoryBuffers,
 } from './canvasTrajectory';
 import { toMapError, type MapError } from './errors';
 import { attachGamepad, type GamepadOptions } from './gamepad';
@@ -26,6 +27,7 @@ import {
   buildHeatmapPalette,
   drawHeatmap,
   packHeatmapPoints,
+  type HeatmapBuffers,
   type HeatmapColorStop,
   type HeatmapIntensityMode,
   type HeatmapMaxIntensity,
@@ -127,6 +129,8 @@ export interface AddImageLayerOptions {
 }
 
 export interface AddTrajectoryLayerOptions {
+  items?: readonly TrajectoryItem[];
+  buffers?: TrajectoryBuffers;
   color?: string;
   zIndex?: number;
   maxDpr?: number;
@@ -136,7 +140,8 @@ export interface AddTrajectoryLayerOptions {
 }
 
 export interface AddHeatmapLayerOptions {
-  points: readonly HeatmapPoint[];
+  points?: readonly HeatmapPoint[];
+  buffers?: HeatmapBuffers;
   radiusPx?: number;
   gridScale?: number;
   maxIntensity?: HeatmapMaxIntensity;
@@ -185,10 +190,14 @@ export interface MapInstance {
   addVectorLayer: (options: AddVectorLayerOptions) => () => void;
   addPointLayer: (options: AddPointLayerOptions) => PointLayerCleanup;
   addImageLayer: (options: AddImageLayerOptions) => () => void;
-  addTrajectoryLayer: (
-    items: readonly TrajectoryItem[],
-    options?: AddTrajectoryLayerOptions
-  ) => () => void;
+  addTrajectoryLayer: {
+    (options: AddTrajectoryLayerOptions): () => void;
+    /** @deprecated Pass `{ items, ...options }` as a single options object. */
+    (
+      items: readonly TrajectoryItem[],
+      options?: Omit<AddTrajectoryLayerOptions, 'items' | 'buffers'>
+    ): () => void;
+  };
   addHeatmapLayer: (options: AddHeatmapLayerOptions) => () => void;
   addOverlay: (
     element: HTMLElement,
@@ -434,10 +443,15 @@ function mountImageLayer(
 function mountTrajectoryLayer(
   container: HTMLElement,
   viewport: Viewport,
-  items: readonly TrajectoryItem[],
-  options: AddTrajectoryLayerOptions = {}
+  itemsOrOptions: readonly TrajectoryItem[] | AddTrajectoryLayerOptions,
+  maybeOptions: AddTrajectoryLayerOptions = {}
 ): () => void {
-  const buffers = packTrajectories(items, options.precision ?? 32);
+  const options: AddTrajectoryLayerOptions = Array.isArray(itemsOrOptions)
+    ? { ...maybeOptions, items: itemsOrOptions }
+    : (itemsOrOptions as AddTrajectoryLayerOptions);
+  const buffers =
+    options.buffers ??
+    packTrajectories(options.items ?? [], options.precision ?? 32);
   const color = options.color ?? '#0ebf9c';
   const sprite = createGlowDotSprite(color, options.dotSize ?? 10);
 
@@ -459,7 +473,9 @@ function mountHeatmapLayer(
   viewport: Viewport,
   options: AddHeatmapLayerOptions
 ): () => void {
-  const buffers = packHeatmapPoints(options.points, options.precision ?? 32);
+  const buffers =
+    options.buffers ??
+    packHeatmapPoints(options.points ?? [], options.precision ?? 32);
   const palette = options.colorStops
     ? buildHeatmapPalette(options.colorStops)
     : undefined;
@@ -668,8 +684,10 @@ export function createMap(
       });
     },
     addImageLayer: (opts) => track(mountImageLayer(container, viewport, opts)),
-    addTrajectoryLayer: (items, opts) =>
-      track(mountTrajectoryLayer(container, viewport, items, opts)),
+    addTrajectoryLayer: (
+      itemsOrOptions: readonly TrajectoryItem[] | AddTrajectoryLayerOptions,
+      opts?: AddTrajectoryLayerOptions
+    ) => track(mountTrajectoryLayer(container, viewport, itemsOrOptions, opts)),
     addHeatmapLayer: (opts) =>
       track(mountHeatmapLayer(container, viewport, opts)),
     addOverlay: (el, pos, opts) =>

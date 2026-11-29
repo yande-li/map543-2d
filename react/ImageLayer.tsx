@@ -1,5 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { MAP_Z_INDEX } from '../core/controls';
+import { toMapError, type MapError } from '../core/errors';
 import { Viewport, ViewportState } from '../core/viewport';
 import { DEFAULT_WORLD_BOUNDS, drawImage, loadImage } from '../core/imageLayer';
 import { type GeoBounds } from '../core/projection';
@@ -17,6 +24,8 @@ export interface ImageLayerProps {
   maxDpr?: number;
   imageSmoothingEnabled?: boolean;
   className?: string;
+  onLoad?: () => void;
+  onError?: (error: MapError) => void;
 }
 
 /**
@@ -31,8 +40,15 @@ export const ImageLayer: React.FC<ImageLayerProps> = ({
   maxDpr = 2,
   imageSmoothingEnabled = true,
   className = '',
+  onLoad,
+  onError,
 }) => {
   const [loadedImg, setLoadedImg] = useState<HTMLImageElement | null>(null);
+  const onLoadRef = useRef(onLoad);
+  const onErrorRef = useRef(onError);
+  onLoadRef.current = onLoad;
+  onErrorRef.current = onError;
+
   const b0Lat = bounds[0][0];
   const b0Lon = bounds[0][1];
   const b1Lat = bounds[1][0];
@@ -46,10 +62,14 @@ export const ImageLayer: React.FC<ImageLayerProps> = ({
     let active = true;
     void loadImage(src)
       .then((img) => {
-        if (active) setLoadedImg(img);
+        if (!active) return;
+        setLoadedImg(img);
+        onLoadRef.current?.();
       })
-      .catch(() => {
-        if (active) setLoadedImg(null);
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadedImg(null);
+        onErrorRef.current?.(toMapError(err, 'IMAGE_DECODE_ERROR'));
       });
     return () => {
       active = false;

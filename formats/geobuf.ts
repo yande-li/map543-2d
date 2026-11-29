@@ -100,7 +100,7 @@ const ANTIMERIDIAN_LAYERS: ReadonlySet<string> = new Set(['land', 'lakes']);
 
 function assertRange(r: PbReader, needed: number): void {
   if (needed < 0 || r.pos + needed > r.end) {
-    throw new Error('GEOBUF_DECODE_ERROR: out of bounds');
+    throw new MapError('GEOBUF_DECODE_ERROR', 'out of bounds');
   }
 }
 
@@ -116,7 +116,7 @@ function readVarintBig(r: PbReader): bigint {
     }
     shift += 7n;
   }
-  throw new Error('GEOBUF_DECODE_ERROR: varint overflow');
+  throw new MapError('GEOBUF_DECODE_ERROR', 'varint overflow');
 }
 
 function readVarintNum(r: PbReader): number {
@@ -135,13 +135,13 @@ function readVarintNum(r: PbReader): number {
     result += (b & 0x7f) * factor;
     if (b < 0x80) {
       if (result > Number.MAX_SAFE_INTEGER) {
-        throw new Error('GEOBUF_DECODE_ERROR: unsafe int');
+        throw new MapError('GEOBUF_DECODE_ERROR', 'unsafe int');
       }
       return result;
     }
     factor *= 128;
   }
-  throw new Error('GEOBUF_DECODE_ERROR: varint overflow');
+  throw new MapError('GEOBUF_DECODE_ERROR', 'varint overflow');
 }
 
 function readZigZagNum(r: PbReader): number {
@@ -194,7 +194,7 @@ function skipVarint(r: PbReader): void {
     assertRange(r, 1);
     if ((r.bytes[r.pos++] & 0x80) === 0) return;
   }
-  throw new Error('GEOBUF_DECODE_ERROR: varint overflow');
+  throw new MapError('GEOBUF_DECODE_ERROR', 'varint overflow');
 }
 
 function skipField(r: PbReader, wireType: number): void {
@@ -217,7 +217,7 @@ function skipField(r: PbReader, wireType: number): void {
       r.pos += 4;
       return;
     default:
-      throw new Error(`GEOBUF_DECODE_ERROR: wire ${wireType}`);
+      throw new MapError('GEOBUF_DECODE_ERROR', `wire ${wireType}`);
   }
 }
 
@@ -496,7 +496,7 @@ function prepareGeometry(
 
   const rt = getWasmRuntime();
   if (rt === null) {
-    throw new Error('WASM_MEMORY_ERROR');
+    throw new MapError('WASM_MEMORY_ERROR', 'WASM runtime unavailable');
   }
 
   let maxRingPts = 0;
@@ -515,7 +515,7 @@ function prepareGeometry(
   const inOff = boundsOff + 16;
   const outOff = inOff + totalInputFloats * 8;
   if (!rt.ensureCapacity(outOff + maxRingPts * 8)) {
-    throw new Error('WASM_MEMORY_ERROR');
+    throw new MapError('WASM_MEMORY_ERROR', 'WASM memory capacity exceeded');
   }
 
   rt.f64[accOff >> 3] = 0;

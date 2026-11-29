@@ -766,7 +766,7 @@ describe.skipIf(!RUN_BENCH)(
   }
 );
 
-describe.runIf(RUN_BENCH)('10. Batch Canvas Trajectories (WASM)', () => {
+describe.runIf(RUN_BENCH)('Batch Canvas Trajectories (WASM)', () => {
   const trajItems5k: TrajectoryItem[] = Array.from(
     { length: 5000 },
     (_, i) => ({
