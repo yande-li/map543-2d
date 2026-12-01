@@ -23,6 +23,24 @@ export interface OverlayProps {
   children: React.ReactNode;
 }
 
+function isOverlayOffscreen(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  viewW: number,
+  viewH: number,
+  margin: number
+): boolean {
+  if (viewW <= 0 || viewH <= 0) return false;
+  return (
+    x + width < -margin ||
+    x > viewW + margin ||
+    y + height < -margin ||
+    y > viewH + margin
+  );
+}
+
 /**
  * Positions React UI at [lat, lon] using CSS transforms synchronized with Viewport.
  */
@@ -78,19 +96,21 @@ export const Overlay: React.FC<OverlayProps> = ({
       const oy = Math.round(-anchorY * cachedHeight);
       const x = Math.round(pt.x) + ox;
       const y = Math.round(pt.y) + oy;
-      if (cullOffscreen) {
-        const s = viewport.getState();
-        if (
-          s.width > 0 &&
-          s.height > 0 &&
-          (x + cachedWidth < -cullMarginPx ||
-            x > s.width + cullMarginPx ||
-            y + cachedHeight < -cullMarginPx ||
-            y > s.height + cullMarginPx)
-        ) {
-          setHidden();
-          return;
-        }
+      const viewState = cullOffscreen ? viewport.getState() : null;
+      if (
+        viewState &&
+        isOverlayOffscreen(
+          x,
+          y,
+          cachedWidth,
+          cachedHeight,
+          viewState.width,
+          viewState.height,
+          cullMarginPx
+        )
+      ) {
+        setHidden();
+        return;
       }
       if (lastDisplay !== 'block') {
         lastDisplay = 'block';

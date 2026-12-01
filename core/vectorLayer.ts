@@ -59,6 +59,44 @@ export interface UploadVectorOptions {
   precision?: CoordPrecision;
 }
 
+function uploadLayerList(
+  layers: readonly PreparedLayer[],
+  handles: WeakMap<PreparedFeature, StaticGeometryHandle>,
+  use16: boolean
+): boolean {
+  let exhausted = false;
+  for (const layer of layers) {
+    for (const f of layer.features) {
+      if (handles.has(f)) continue;
+      const handle = uploadStaticRings(
+        use16 ? encodeRings16(f.packedXY) : f.packedXY,
+        f.ringLengths,
+        f.ringCount
+      );
+      if (handle) {
+        handles.set(f, handle);
+      } else {
+        exhausted = true;
+      }
+    }
+  }
+  return exhausted;
+}
+
+function uploadAllLayers(
+  fillLayers: readonly PreparedLayer[],
+  strokeLayers: readonly PreparedLayer[],
+  use16: boolean
+): {
+  handles: WeakMap<PreparedFeature, StaticGeometryHandle>;
+  exhausted: boolean;
+} {
+  const handles = new WeakMap<PreparedFeature, StaticGeometryHandle>();
+  const fillExhausted = uploadLayerList(fillLayers, handles, use16);
+  const strokeExhausted = uploadLayerList(strokeLayers, handles, use16);
+  return { handles, exhausted: fillExhausted || strokeExhausted };
+}
+
 /**
  * Uploads all fill/stroke features into the WASM static geometry arena.
  */
@@ -71,38 +109,10 @@ export function uploadVectorLayers(
     resetWasmArena();
   }
   const use16 = options.precision === 16;
-  const uploadAll = (): {
-    handles: WeakMap<PreparedFeature, StaticGeometryHandle>;
-    exhausted: boolean;
-  } => {
-    const handles = new WeakMap<PreparedFeature, StaticGeometryHandle>();
-    let exhausted = false;
-    const upload = (layers: readonly PreparedLayer[]) => {
-      for (const layer of layers) {
-        for (const f of layer.features) {
-          if (handles.has(f)) continue;
-          const handle = uploadStaticRings(
-            use16 ? encodeRings16(f.packedXY) : f.packedXY,
-            f.ringLengths,
-            f.ringCount
-          );
-          if (handle) {
-            handles.set(f, handle);
-          } else {
-            exhausted = true;
-          }
-        }
-      }
-    };
-    upload(fillLayers);
-    upload(strokeLayers);
-    return { handles, exhausted };
-  };
-
-  const first = uploadAll();
+  const first = uploadAllLayers(fillLayers, strokeLayers, use16);
   if (first.exhausted && !options.reset) {
     resetWasmArena();
-    return uploadAll().handles;
+    return uploadAllLayers(fillLayers, strokeLayers, use16).handles;
   }
   return first.handles;
 }

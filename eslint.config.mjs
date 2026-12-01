@@ -34,6 +34,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/prefer-nullish-coalescing': 'warn',
       complexity: ['warn', 25],
+      'max-depth': ['error', 3],
     },
   },
   {

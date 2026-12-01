@@ -208,6 +208,29 @@ export function attachSvgSync(
       ? new Float32Array(batch.arcCount * stride)
       : null;
 
+  const projectPoint = (
+    lat: number,
+    lon: number,
+    out: { x: number; y: number }
+  ) => viewport.projectInto(lat, lon, out);
+
+  const projectNonMercatorArc = (
+    arcBuffer: Float32Array,
+    base: number
+  ): string => {
+    nonMercatorTmpXY ??= new Float32Array(stride);
+    for (let i = 0; i < QUADRATIC_ARC_POINTS; i++) {
+      viewport.projectInto(
+        arcBuffer[base + i * 2],
+        arcBuffer[base + i * 2 + 1],
+        tmpPt
+      );
+      nonMercatorTmpXY[i * 2] = tmpPt.x;
+      nonMercatorTmpXY[i * 2 + 1] = tmpPt.y;
+    }
+    return xyToSvgPath(nonMercatorTmpXY, 0, QUADRATIC_ARC_POINTS, curveSmooth);
+  };
+
   const rebuildPaths = () => {
     const state = viewport.getState();
     const params = viewport.getProjectionParams();
@@ -236,22 +259,9 @@ export function attachSvgSync(
           curveSmooth
         );
       } else if (item.batchIndex >= 0 && batch.arcBuffer) {
-        nonMercatorTmpXY ??= new Float32Array(stride);
-        const base = item.batchIndex * stride;
-        for (let i = 0; i < QUADRATIC_ARC_POINTS; i++) {
-          const lat = batch.arcBuffer[base + i * 2];
-          const lon = batch.arcBuffer[base + i * 2 + 1];
-          viewport.projectInto(lat, lon, tmpPt);
-          nonMercatorTmpXY[i * 2] = tmpPt.x;
-          nonMercatorTmpXY[i * 2 + 1] = tmpPt.y;
-        }
-        d = xyToSvgPath(nonMercatorTmpXY, 0, QUADRATIC_ARC_POINTS, curveSmooth);
+        d = projectNonMercatorArc(batch.arcBuffer, item.batchIndex * stride);
       } else {
-        d = latLonsToSvgPath(
-          [item.src, item.dst],
-          (lat, lon, out) => viewport.projectInto(lat, lon, out),
-          tmpPt
-        );
+        d = latLonsToSvgPath([item.src, item.dst], projectPoint, tmpPt);
       }
 
       const el = getPathEl(item.key);

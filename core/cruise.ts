@@ -303,7 +303,7 @@ export function createCruiseController<T = unknown>(
       if (opts.resumeAfterMs !== undefined && opts.resumeAfterMs > 0) {
         resumeTimer = setTimeout(() => {
           resumeTimer = null;
-          if (!destroyed && state.playing && state.paused) resume();
+          resume();
         }, opts.resumeAfterMs);
       }
     }) ?? (() => {});
